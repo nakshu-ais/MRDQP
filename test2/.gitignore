@@ -1,0 +1,38 @@
+# Local env — never commit
+.env
+.env.local
+.env.*.local
+
+# OS cruft
+.DS_Store
+Thumbs.db
+*.log
+*.pid
+
+# Backend
+backend/target/
+backend/data/market_risk.db
+backend/data/market_risk.db-shm
+backend/data/market_risk.db-wal
+backend/data/uploads/
+
+# Backend inbox: keep folder skeleton, ignore ad-hoc dropped files.
+# The 3 sample CSVs shipped with this repo are deliberately kept.
+# Ignore anything new that gets dropped in during use:
+backend/data/inbox/**/*.tmp
+backend/data/inbox/**/.DS_Store
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/*.tsbuildinfo
+frontend/.vite/
+
+# Editors / IDEs
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Docker artifacts
+docker-compose.override.yml

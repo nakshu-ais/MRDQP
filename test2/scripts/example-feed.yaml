@@ -1,0 +1,48 @@
+# Example feed configuration for setup-feed.sh
+# Usage: scripts/setup-feed.sh scripts/example-feed.yaml
+# Or preview the SQL without applying: scripts/setup-feed.sh --dry-run scripts/example-feed.yaml
+#
+# This bootstraps a new NSE/CORPBOND feed with 1 target schema, 11 field mappings,
+# 1 primary key, and 3 validation rules — the whole thing in one atomic transaction.
+
+source_system: NSE
+feed_type: CORPBOND
+file_format: CSV
+delimiter: ","
+naming_pattern: "corpbond{DDMMYYYY}.csv"
+duplicate_load_mode: STRICT
+drop_folder_path: "data/inbox/NSE/CORPBOND"
+auto_ingest_mode: STAGE_ONLY
+retention_days: 90
+
+schemas:
+  - target_schema: ANALYTICS_SCHEMA
+    target_table: CORP_BOND_PRICE
+    load_sequence: 1
+    effective_date: "2026-01-01"
+    is_staging: false
+
+    mappings:
+      - { source_column: "Date",             target_column: trade_date,       data_type: DATE,    mandatory: true,  transformation: '{"op":"DATE","from":"%m/%d/%Y %I:%M:%S %p","to":"%Y-%m-%d"}' }
+      - { source_column: "Security Code",    target_column: security_code,    data_type: STRING,  mandatory: true,  transformation: '{"op":"TRIM"}' }
+      # isin checked via the bypassable corpbond_isin_required rule below, NOT the
+      # mapping-level mandatory flag (which can't be bypassed on force-load).
+      - { source_column: "ISIN No",          target_column: isin,             data_type: STRING,  mandatory: false, transformation: '{"op":"TRIM"}' }
+      - { source_column: "Issuer Name",      target_column: issuer_name,      data_type: STRING,  mandatory: false }
+      - { source_column: "Coupon (%)",       target_column: coupon_pct,       data_type: DECIMAL, mandatory: false }
+      - { source_column: "Maturity Date",    target_column: maturity_date,    data_type: DATE,    mandatory: false, transformation: '{"op":"DATE","from":"%m/%d/%Y %I:%M:%S %p","to":"%Y-%m-%d"}' }
+      - { source_column: "LTP",              target_column: ltp,              data_type: DECIMAL, mandatory: false }
+      - { source_column: "Price",            target_column: price,            data_type: DECIMAL, mandatory: false }
+      - { source_column: "Yield",            target_column: yield_pct,        data_type: DECIMAL, mandatory: false }
+      - { source_column: "Turnover (Lacs)",  target_column: turnover_lacs,    data_type: DECIMAL, mandatory: false }
+      - { source_column: "No.Of Trades",     target_column: num_trades,       data_type: INTEGER, mandatory: false }
+
+    keys:
+      - type: PRIMARY
+        name: pk_corpbond
+        columns: [trade_date, isin]
+
+validation_rules:
+  - { name: corpbond_isin_required,      scope: DATA_QUALITY, type: NOT_NULL,        severity: ERROR,   parameters: { column: isin } }
+  - { name: corpbond_pk_unique,          scope: DATA_QUALITY, type: DUPLICATE_PK,    severity: ERROR,   parameters: {} }
+  - { name: corpbond_min_records,        scope: COUNT,        type: RECORD_COUNT_MIN,severity: ERROR,   parameters: { min: 1 } }
